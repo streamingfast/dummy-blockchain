@@ -301,6 +301,7 @@ func (e *Engine) addTransactions(block *types.Block, sizeInBytes int) {
 			Amount:   amount,
 			Fee:      new(big.Int).SetUint64(block.Header.Height + uint64(i)),
 			Success:  success,
+			GasUsed:  gasUsed(len(data)),
 			Events:   e.generateEvents(block.Header.Height),
 		})
 	}
@@ -324,6 +325,11 @@ func (e *Engine) addTransactions(block *types.Block, sizeInBytes int) {
 	for range txCount {
 		addTx(make([]byte, dataSizePerTx))
 	}
+}
+
+// gasUsed mimics an Ethereum transfer cost: a 21 000 base cost plus 16 per byte of data.
+func gasUsed(dataLen int) uint64 {
+	return 21_000 + 16*uint64(dataLen)
 }
 
 // targetTxCount provides an estimated target transaction count, and it gives roughly

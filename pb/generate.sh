@@ -23,39 +23,26 @@ if [[ ! -d "$ACME_ROOT" ]]; then
   exit 1
 fi
 
-# Protobuf definitions
-PROTO_ACME=${1:-"$ACME_ROOT/proto"}
-
 function main() {
   checks
 
   set -e
-  cd "$ROOT/pb" &> /dev/null
+  cd "$ROOT" &> /dev/null
 
-  generate "sf/acme/type/v1/type.proto"
+  # Generates from the `firehose-acme` proto module, `buf` resolves its dependencies (e.g.
+  # `firehose/options.proto` from `buf.build/streamingfast/firehose`) through its `buf.yaml`.
+  buf generate "$ACME_ROOT/proto" --template "$ROOT/pb/buf.gen.yaml" --path "$ACME_ROOT/proto/sf/acme/type/v1/type.proto"
 
-  echo "generate.sh - `date` - `whoami`" > ./last_generate.txt
-  echo "firehose-acme/proto revision: `GIT_DIR=$ACME_ROOT/.git git log -n 1 --pretty=format:%h -- proto`" >> ./last_generate.txt
-}
-
-# usage:
-# - generate <protoPath>
-# - generate <protoBasePath/> [<file.proto> ...]
-function generate() {
-    base=""
-    if [[ "$#" -gt 1 ]]; then
-      base="$1"; shift
-    fi
-
-    for file in "$@"; do
-      protoc "-I$PROTO_ACME" \
-        --go_out=. --go_opt=paths=source_relative \
-        --go-grpc_out=. --go-grpc_opt=paths=source_relative,require_unimplemented_servers=false \
-         $base$file
-    done
+  echo "generate.sh - `date` - `whoami`" > ./pb/last_generate.txt
+  echo "firehose-acme/proto revision: `git -C "$ACME_ROOT" log -n 1 --pretty=format:%h -- proto`" >> ./pb/last_generate.txt
 }
 
 function checks() {
+  if ! command -v buf &> /dev/null; then
+    echo "The 'buf' CLI is required to generate 'dummy-blockchain' types, see https://buf.build/docs/installation"
+    exit 1
+  fi
+
   # The old `protoc-gen-go` did not accept any flags. Just using `protoc-gen-go --version` in this
   # version waits forever. So we pipe some wrong input to make it exit fast. This in the new version
   # which supports `--version` correctly print the version anyway and discard the standard input

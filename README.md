@@ -50,6 +50,14 @@ To enable firehose instrumentation:
 Firehose logger statement will be printed as blocks are executed/produced. This mode is meant to be run
 using by a Firehose `reader-node`, see https://github.com/streamingfast/firehose-acme.
 
+By default, the tracer speaks Firehose protocol 3.0 (3.1 with `--with-flash-blocks`). To emit Firehose protocol 4.0, where each block is sent as a `sf.bstream.v1.Block` envelope carrying the chain block plus tracer timings, use:
+
+```
+./dummy-blockchain start --tracer=firehose --firehose-protocol=4.0
+```
+
+Protocol 4.0 requires a `firehose-core` reader supporting it (v1.23.0+).
+
 ### Block Skipping and Forks(reorgs)
 
 The dummy chain skips a block that are divisible by 13 so for example we are at block #25 (abc) the next produced block will be #27 (def) and #26 will never be produced.

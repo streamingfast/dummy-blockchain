@@ -36,6 +36,7 @@ type Flags struct {
 	WithFlashBlocks      bool
 	Purge                bool
 	Tracer               string
+	FirehoseProtocol     string
 	StopHeight           uint64
 
 	Deprecated struct {
@@ -62,7 +63,7 @@ func Main(version string) {
 	root.AddCommand(
 		makeInitCommand(),
 		makeResetCommand(),
-		makeStartComand(),
+		makeStartComand(version),
 	)
 
 	root.PersistentPreRunE = func(cmd *cobra.Command, args []string) error {
@@ -85,6 +86,7 @@ func initFlags(root *cobra.Command) error {
 	flags.Uint64Var(&cliOpts.StopHeight, "stop-height", 0, "Stop block production at this height")
 	flags.StringVar(&cliOpts.ServerAddr, "server-addr", "0.0.0.0:8080", "Server address")
 	flags.StringVar(&cliOpts.Tracer, "tracer", "", "The tracer to use, either <empty>, none or firehose")
+	flags.StringVar(&cliOpts.FirehoseProtocol, "firehose-protocol", "", "Firehose protocol version emitted by the firehose tracer, either <empty> (3.0, or 3.1 with --with-flash-blocks) or 4.0")
 	flags.BoolVar(&cliOpts.WithCommitmentSignal, "with-signal", false, "Whether we produce BlockCommitmentLevel signals on top of blocks")
 	flags.BoolVar(&cliOpts.WithFlashBlocks, "with-flash-blocks", false, "Whether we produce 4 flash blocks per block, skipping number 2 every 11 slots")
 	flags.BoolVar(&cliOpts.WithSkippedBlocks, "with-skipped-blocks", true, "Whether we skip a block number every 13 slots")
@@ -145,7 +147,7 @@ func makeResetCommand() *cobra.Command {
 	}
 }
 
-func makeStartComand() *cobra.Command {
+func makeStartComand(version string) *cobra.Command {
 	return &cobra.Command{
 		Use:          "start",
 		Short:        "Start blockchain service",
@@ -163,9 +165,13 @@ func makeStartComand() *cobra.Command {
 				WithField("dir", cliOpts.StoreDir).
 				Info("starting chain service")
 
+			if cliOpts.FirehoseProtocol != "" && cliOpts.FirehoseProtocol != tracer.Protocol4_0 {
+				return fmt.Errorf("invalid --firehose-protocol %q, accepted values are <empty> or %s", cliOpts.FirehoseProtocol, tracer.Protocol4_0)
+			}
+
 			var blockTracer tracer.Tracer
 			if cliOpts.Tracer == "firehose" {
-				blockTracer = &tracer.FirehoseTracer{}
+				blockTracer = &tracer.FirehoseTracer{NodeVersion: version}
 			}
 
 			blockSizeInBytes := 64 * 1024 // Default to 64 KiB
@@ -189,6 +195,7 @@ func makeStartComand() *cobra.Command {
 				cliOpts.StopHeight,
 				cliOpts.ServerAddr,
 				blockTracer,
+				cliOpts.FirehoseProtocol,
 				cliOpts.WithCommitmentSignal,
 				cliOpts.WithSkippedBlocks,
 				cliOpts.WithReorgs,

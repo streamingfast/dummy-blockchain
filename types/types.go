@@ -111,6 +111,7 @@ func (b *Block) ApproximatedSize() int {
 		size += protoSizeOfBigInt(tx.Amount)
 		size += protoSizeOfBigInt(tx.Fee)
 		size += 1 // Success bool
+		size += protoSizeOfVarint(int(tx.GasUsed))
 
 		// Events size approximation
 		for _, event := range tx.Events {
@@ -129,7 +130,7 @@ func (b *Block) ApproximatedSize() int {
 	if b.Header != nil {
 		numFields += 7 // header fields
 	}
-	numFields += len(b.Transactions) * 8 // transaction fields
+	numFields += len(b.Transactions) * 9 // transaction fields
 	for _, tx := range b.Transactions {
 		numFields += len(tx.Events) * 2 // event fields
 		for _, event := range tx.Events {
@@ -150,6 +151,7 @@ type Transaction struct {
 	Amount   *big.Int `json:"amount"`
 	Fee      *big.Int `json:"fee"`
 	Success  bool     `json:"success"`
+	GasUsed  uint64   `json:"gas_used"`
 	Events   []Event  `json:"events"`
 }
 
