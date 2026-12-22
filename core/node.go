@@ -18,6 +18,7 @@ type Node struct {
 	tracer               tracer.Tracer
 	withCommitmentSignal bool
 	withFlashBlocks      bool
+	firehoseProtocol     string
 }
 
 func NewNode(
@@ -31,6 +32,7 @@ func NewNode(
 	stopHeight uint64,
 	serverAddr string,
 	tracer tracer.Tracer,
+	firehoseProtocol string,
 	withCommitmentSignal bool,
 	withSkippedBlocks bool,
 	withReorgs bool,
@@ -46,6 +48,7 @@ func NewNode(
 		tracer:               tracer,
 		withCommitmentSignal: withCommitmentSignal,
 		withFlashBlocks:      withFlashBlocks,
+		firehoseProtocol:     firehoseProtocol,
 	}
 }
 
@@ -97,9 +100,12 @@ func (node *Node) Initialize() error {
 	}
 
 	if tracer := node.tracer; tracer != nil {
-		version := "3.0"
-		if node.withFlashBlocks {
-			version = "3.1"
+		version := node.firehoseProtocol
+		if version == "" {
+			version = "3.0"
+			if node.withFlashBlocks {
+				version = "3.1"
+			}
 		}
 
 		logrus.WithField("firehose_protocol_version", version).Info("initializing tracer")
@@ -124,6 +130,7 @@ func (node *Node) Start(ctx context.Context) error {
 				return nil
 			}
 
+			firstSeenAt := time.Now()
 			start := time.Now()
 			if err := node.processBlock(block); err != nil {
 				logrus.WithError(err).Error("failed to process block")
@@ -132,7 +139,7 @@ func (node *Node) Start(ctx context.Context) error {
 			logrus.WithField("duration", time.Since(start).String()).Debug("block processed")
 
 			if tracer := node.tracer; tracer != nil {
-				tracer.OnBlockStart(block.Header)
+				tracer.OnBlockStart(block.Header, firstSeenAt)
 				for _, trx := range block.Transactions {
 					tracer.OnTrxStart(&trx)
 
@@ -152,13 +159,15 @@ func (node *Node) Start(ctx context.Context) error {
 			if !ok {
 				return nil
 			}
+
+			firstSeenAt := time.Now()
 			if err := node.processFlashBlock(fb); err != nil {
 				logrus.WithError(err).Error("failed to process block")
 				return err
 			}
 
 			if tracer := node.tracer; tracer != nil {
-				tracer.OnFlashBlockStart(fb.Block.Header)
+				tracer.OnFlashBlockStart(fb.Block.Header, firstSeenAt)
 				for _, trx := range fb.Block.Transactions {
 					tracer.OnTrxStart(&trx)
 

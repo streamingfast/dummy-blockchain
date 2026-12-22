@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## Unreleased
+
+### Added
+
+* Add `--firehose-protocol=4.0` to emit Firehose protocol 4.0 with `--tracer=firehose`: `FIRE INIT 4.0` with the node name and version, and each block as a `sf.bstream.v1.Block` envelope (`FIRE BLOCK <envelope_len> <base64(envelope)>`). Flash blocks use `partial_index` / `last_partial` instead of the `+1000` index, and the envelope trailer carries the `first_seen_at`, `started_at` and `emitted_at` timings. Requires a `firehose-core` reader supporting protocol 4.0 (v1.23.0+). Default output (3.0, or 3.1 with `--with-flash-blocks`) is unchanged.
+* Add `gas_used` to transactions (21 000 plus 16 per data byte), with the `sf.acme.type.v1` types regenerated from firehose-acme carrying the Firehose proto annotations (`transactions`, `event` and `attribute` elements, `gas` quantity).
+
+### Changed
+
+* `pb/generate.sh` now uses `buf generate` on the firehose-acme `proto` module, resolving `firehose/options.proto` through its `buf.yaml` dependencies.
+
 ## 1.7.10
 
 ### Changed
